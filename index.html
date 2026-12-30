@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>River130 デジタルバインダー（新聞・スクラップブック）</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ベースフォント */
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #1f2429;
+      background-image: radial-gradient(#323942 1px, transparent 1px);
+      background-size: 20px 20px;
+      overscroll-behavior: none;
+    }
+
+    /* 用紙パターン */
+    .paper-plain {
+      background-color: #fdfbf7;
+    }
+    .paper-grid {
+      background-color: #fdfbf7;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .paper-dot {
+      background-color: #fdfbf7;
+      background-image: radial-gradient(rgba(100, 116, 139, 0.32) 1.2px, transparent 1.2px);
+      background-size: 22px 22px;
+    }
+    .paper-kraft {
+      background-color: #e6d3b3;
+      background-image: radial-gradient(rgba(120, 86, 48, 0.12) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .paper-dark {
+      background-color: #1e2126;
+      color: #f3f4f6;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* レザー・キャンバス表紙カラー */
+    .cover-brown { background: linear-gradient(135deg, #5c3a21 0%, #3d2412 100%); }
+    .cover-black { background: linear-gradient(135deg, #2d3138 0%, #16181c 100%); }
+    .cover-navy  { background: linear-gradient(135deg, #1e3a5f 0%, #0f1f38 100%); }
+    .cover-wine  { background: linear-gradient(135deg, #6b1d2e 0%, #3d0d18 100%); }
+    .cover-canvas{ background: linear-gradient(135deg, #b8a58d 0%, #8e7b63 100%); }
+
+    /* バインダーリングの立体表現 */
+    .binder-ring {
+      width: 34px;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 45%, #4b5563 85%, #d1d5db 100%);
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+    }
+
+    /* 自由配置アイテム */
+    .canvas-item {
+      position: absolute;
+      transform-origin: center center;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      transition: box-shadow 0.15s ease;
+    }
+    .canvas-item:active {
+      cursor: grabbing;
+    }
+    .canvas-item.selected {
+      outline: 2px dashed #3b82f6;
+      outline-offset: 4px;
+    }
+
+    /* 印刷用レイアウト */
+    @media print {
+      body {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #binder-shell {
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+      }
+      #spread-container {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+      }
+      .page-surface {
+        min-height: 260mm !important;
+        box-shadow: none !important;
+      }
+    }
+
+    /* トースト通知 */
+    .toast-enter {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to   { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col">
+
+  <!-- トップヘッダー（操作バー） -->
+  <header class="no-print sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-700/80 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- 左：タイトル＆目次ボタン -->
+      <div class="flex items-center gap-2.5">
+        <button id="btn-toc" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-sm font-medium flex items-center gap-1.5 transition" title="ページ一覧・目次">
+          <span>📑</span>
+          <span class="hidden sm:inline">目次</span>
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="binder-title-display" class="text-sm sm:text-base font-bold tracking-tight cursor-pointer hover:text-amber-300 transition" title="クリックしてタイトル編集">
+              River130 デジタルバインダー
+            </h1>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold hidden md:inline">
+              新聞・スクラップ両用
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">ドラッグ＆ドロップで写真・新聞・付箋・ステッカーを自由に綴じる</p>
+        </div>
+      </div>
+
+      <!-- 中央：見開きページ送り -->
+      <div class="flex items-center gap-1.5 bg-slate-800/90 px-2 py-1 rounded-xl border border-slate-700">
+        <button id="btn-prev" class="px-2.5 py-1 rounded-lg hover:bg-slate-700 text-xs sm:text-sm font-semibold disabled:opacity-30 transition">◀ 前</button>
+        <span id="page-indicator" class="text-xs sm:text-sm font-semibold px-2 min-w-[78px] text-center text-amber-300">1 - 2 / 4</span>
+        <button id="btn-next" class="px-2.5 py-1 rounded-lg hover:bg-slate-700 text-xs sm:text-sm font-semibold disabled:opacity-30 transition">次 ▶</button>
+      </div>
+
+      <!-- 右：ユーティリティ -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-add-page" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold flex items-center gap-1 transition shadow">
+          <span>＋</span><span class="hidden md:inline">ページ追加</span>
+        </button>
+        <button id="btn-settings" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-xs font-semibold flex items-center gap-1 transition" title="表紙・台紙・バックアップ設定">
+          <span>⚙️</span><span class="hidden sm:inline">設定</span>
+        </button>
+        <button id="btn-print" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold flex items-center gap-1 transition shadow" title="A4印刷 / PDF保存">
+          <span>🖨️</span><span class="hidden lg:inline">印刷/PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- サブツールバー：選択中ページへの追加ツール -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 pb-2 pt-0.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-slate-400 mr-1 hidden sm:inline">編集対象:</span>
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+          <button id="target-left" class="px-2.5 py-1 rounded-md font-semibold transition bg-blue-600 text-white">左ページ</button>
+          <button id="target-right" class="px-2.5 py-1 rounded-md font-semibold transition text-slate-300 hover:text-white hidden md:inline-block">右ページ</button>
+        </div>
+
+        <span class="h-4 w-px bg-slate-700 mx-1 hidden sm:inline-block"></span>
+
+        <!-- 新聞紙面・写真アップ -->
+        <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1 transition shadow-sm">
+          <span>📰</span><span>新聞/写真を入れる</span>
+          <input id="input-bg-newspaper" type="file" accept="image/*" class="hidden" />
+        </label>
+
+        <!-- 自由配置写真 -->
+        <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1 transition shadow-sm">
+          <span>📷</span><span>自由写真</span>
+          <input id="input-photo-item" type="file" accept="image/*" class="hidden" />
+        </label>
+
+        <!-- 付箋メモ -->
+        <button id="btn-add-note" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold flex items-center gap-1 transition shadow-sm">
+          <span>🗒️</span><span>付箋メモ</span>
+        </button>
+
+        <!-- ステッカー帳 -->
+        <button id="btn-open-stickers" class="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-semibold flex items-center gap-1 transition shadow-sm">
+          <span>🏷️</span><span>ステッカー</span>
+        </button>
+      </div>
+
+      <!-- ページ操作（背景紙面クリア・タイトル） -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-clear-bg" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 text-[11px] transition" title="綴じた新聞画像をクリア">
+          新聞画像を外す
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メイン：デジタルバインダー本体 -->
+  <main class="flex-1 flex items-center justify-center p-2 sm:p-5 lg:p-8 overflow-x-hidden">
+    <div id="binder-shell" class="cover-brown w-full max-w-6xl rounded-2xl p-2.5 sm:p-4 lg:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] relative transition-colors duration-300">
+
+      <!-- バインダー金具の装飾ステッチ -->
+      <div id="spread-container" class="relative grid grid-cols-1 md:grid-cols-2 rounded-xl overflow-hidden shadow-inner bg-slate-200">
+
+        <!-- 中央の6穴リング（PC表示のみ） -->
+        <div class="no-print hidden md:flex flex-col justify-between items-center py-12 pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 z-30 w-10">
+          <div class="binder-ring"></div>
+          <div class="binder-ring"></div>
+          <div class="binder-ring"></div>
+          <div class="binder-ring"></div>
+          <div class="binder-ring"></div>
+          <div class="binder-ring"></div>
+        </div>
+
+        <!-- 左ページ -->
+        <section id="page-left-wrap" class="relative border-b md:border-b-0 md:border-r border-slate-300/80 flex flex-col">
+          <!-- ページヘッダー -->
+          <div class="no-print px-4 py-2 flex items-center justify-between border-b border-black/10 bg-black/[0.03] text-xs">
+            <input id="left-page-title" type="text" class="bg-transparent font-bold tracking-wide focus:outline-none focus:bg-white/60 rounded px-1.5 py-0.5 w-3/4" placeholder="ページタイトル" />
+            <div class="flex items-center gap-1.5">
+              <span id="left-page-num" class="text-[11px] opacity-60 font-mono">P.1</span>
+            </div>
+          </div>
+          <!-- ページ描画領域 -->
+          <div id="page-left" data-side="left" class="page-surface paper-dot relative w-full min-h-[520px] sm:min-h-[600px] md:min-h-[680px] overflow-hidden flex-1">
+            <!-- 背景に綴じた新聞・写真 -->
+            <img id="left-bg-img" alt="綴じた新聞紙面" class="hidden absolute inset-0 w-full h-full object-contain p-2 pointer-events-none select-none z-0" />
+            <!-- 自由配置アイテムコンテナ -->
+            <div id="left-items-layer" class="absolute inset-0 z-10"></div>
+            <!-- 空状態ガイド -->
+            <div id="left-empty-guide" class="no-print absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none opacity-45">
+              <span class="text-4xl mb-2">📰</span>
+              <p class="text-sm font-semibold">新聞紙面・写真・付箋をここに綴じられます</p>
+              <p class="text-xs mt-1">上の「📰 新聞/写真を入れる」または「🗒️ 付箋メモ」から追加</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右ページ（スマホでは編集対象に応じた単ページにも切替可能だが、縦並びでも見やすいよう両方表示） -->
+        <section id="page-right-wrap" class="relative hidden md:flex flex-col">
+          <!-- ページヘッダー -->
+          <div class="no-print px-4 py-2 flex items-center justify-between border-b border-black/10 bg-black/[0.03] text-xs">
+            <span id="right-page-num" class="text-[11px] opacity-60 font-mono">P.2</span>
+            <input id="right-page-title" type="text" class="bg-transparent font-bold tracking-wide text-right focus:outline-none focus:bg-white/60 rounded px-1.5 py-0.5 w-3/4" placeholder="ページタイトル" />
+          </div>
+          <!-- ページ描画領域 -->
+          <div id="page-right" data-side="right" class="page-surface paper-dot relative w-full min-h-[520px] sm:min-h-[600px] md:min-h-[680px] overflow-hidden flex-1">
+            <!-- 背景に綴じた新聞・写真 -->
+            <img id="right-bg-img" alt="綴じた新聞紙面" class="hidden absolute inset-0 w-full h-full object-contain p-2 pointer-events-none select-none z-0" />
+            <!-- 自由配置アイテムコンテナ -->
+            <div id="right-items-layer" class="absolute inset-0 z-10"></div>
+            <!-- 空状態ガイド -->
+            <div id="right-empty-guide" class="no-print absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none opacity-45">
+              <span class="text-4xl mb-2">✂️</span>
+              <p class="text-sm font-semibold">自由配置のスクラップブック面</p>
+              <p class="text-xs mt-1">写真やステッカーをドラッグ＆ドロップで自由にレイアウト</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- 選択中アイテム用フローティング編集バー -->
+      <div id="item-toolbar" class="no-print hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-3 py-2 rounded-2xl shadow-2xl border border-slate-600/80 flex items-center gap-2 backdrop-blur">
+        <span class="text-[11px] text-slate-400 hidden sm:inline">選択中:</span>
+        <button id="tool-rot-left" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="左へ15度回転">↺</button>
+        <button id="tool-rot-right" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="右へ15度回転">↻</button>
+        <span class="h-4 w-px bg-slate-700"></span>
+        <button id="tool-size-down" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="縮小">－</button>
+        <span id="tool-scale-label" class="text-[11px] font-mono w-10 text-center">100%</span>
+        <button id="tool-size-up" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold" title="拡大">＋</button>
+        <span class="h-4 w-px bg-slate-700"></span>
+        <button id="tool-front" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold" title="最前面へ移動">▲ 前面</button>
+        <button id="tool-edit-note" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold">✏️ 編集</button>
+        <button id="tool-delete" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold" title="削除">🗑️ 削除</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 目次・ページ管理ドロワー -->
+  <div id="modal-toc" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-start">
+    <div class="bg-slate-900 text-white w-80 max-w-[85vw] h-full shadow-2xl border-r border-slate-700 flex flex-col">
+      <div class="p-4 border-b border-slate-700 flex items-center justify-between">
+        <h2 class="font-bold text-base flex items-center gap-2">📑 目次・ページ一覧</h2>
+        <button id="close-toc" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div id="toc-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+      <div class="p-3 border-t border-slate-700 space-y-2">
+        <button id="toc-add-page" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm transition">＋ 新しいページを追加</button>
+        <button id="toc-add-spread" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-semibold text-xs transition">＋ 見開き（2ページ）追加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ステッカー帳モーダル -->
+  <div id="modal-stickers" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="font-bold text-slate-800 flex items-center gap-2">🏷️ ステッカー帳（自由配置）</h2>
+        <button id="close-stickers" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- マイPNGステッカー追加 -->
+        <div class="p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-pink-800">手持ちの透過PNGステッカーを追加</p>
+            <p class="text-[11px] text-pink-600">BOOTH等のステッカー画像を登録して繰り返し貼れます</p>
+          </div>
+          <label class="cursor-pointer shrink-0 px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold transition">
+            ＋ 画像登録
+            <input id="input-custom-sticker" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+
+        <!-- 登録済みマイステッカー -->
+        <div id="custom-stickers-section" class="hidden">
+          <h3 class="text-xs font-bold text-slate-500 mb-2">マイステッカー</h3>
+          <div id="custom-stickers-grid" class="grid grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- 内蔵スタンプ・マスキング装飾 -->
+        <div>
+          <h3 class="text-xs font-bold text-slate-500 mb-2">定番スタンプ・アイコン</h3>
+          <div id="preset-stickers-grid" class="grid grid-cols-6 gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定モーダル（カバー・台紙・バックアップ） -->
+  <div id="modal-settings" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="font-bold text-slate-800 flex items-center gap-2">⚙️ バインダー設定</h2>
+        <button id="close-settings" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 space-y-5 text-sm">
+        <!-- カバー色 -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-2">カバーカラー</label>
+          <div class="grid grid-cols-5 gap-2">
+            <button data-cover="cover-brown" class="cover-opt h-10 rounded-xl cover-brown ring-2 ring-offset-2 ring-blue-500" title="レザーブラウン"></button>
+            <button data-cover="cover-black" class="cover-opt h-10 rounded-xl cover-black" title="クラシックブラック"></button>
+            <button data-cover="cover-navy"  class="cover-opt h-10 rounded-xl cover-navy"  title="ミッドナイトネイビー"></button>
+            <button data-cover="cover-wine"  class="cover-opt h-10 rounded-xl cover-wine"  title="ボルドーワイン"></button>
+            <button data-cover="cover-canvas" class="cover-opt h-10 rounded-xl cover-canvas" title="キャンバスベージュ"></button>
+          </div>
+        </div>
+
+        <!-- 台紙パターン -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-2">台紙パターン（全ページ共通）</label>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 text-xs font-semibold">
+            <button data-paper="paper-dot"   class="paper-opt py-2 rounded-lg border-2 border-blue-500 bg-slate-50">ドット</button>
+            <button data-paper="paper-grid"  class="paper-opt py-2 rounded-lg border border-slate-200 bg-slate-50">方眼</button>
+            <button data-paper="paper-plain" class="paper-opt py-2 rounded-lg border border-slate-200 bg-slate-50">無地</button>
+            <button data-paper="paper-kraft" class="paper-opt py-2 rounded-lg border border-slate-200 bg-[#e6d3b3]">クラフト</button>
+            <button data-paper="paper-dark"  class="paper-opt py-2 rounded-lg border border-slate-200 bg-slate-800 text-white">黒台紙</button>
+          </div>
+        </div>
+
+        <!-- バックアップ・復元 -->
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <label class="block text-xs font-bold text-slate-500">データ管理（このブラウザに自動保存）</label>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-json" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">💾 JSON保存</button>
+            <label class="flex-1 cursor-pointer py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold text-center border border-slate-300 transition">
+              📂 JSON復元
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+          <button id="btn-reset-all" class="w-full py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+            初期状態にリセット
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 付箋メモ編集モーダル -->
+  <div id="modal-note" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h2 class="font-bold text-sm text-slate-800">🗒️ 付箋メモの編集</h2>
+        <button id="close-note" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <textarea id="note-text-input" rows="4" class="w-full p-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" placeholder="見出し・日付・ひとこと感想などを入力..."></textarea>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-500">色:</span>
+          <button data-notecolor="#fef08a" class="note-color-opt w-7 h-7 rounded-full bg-yellow-200 ring-2 ring-slate-600"></button>
+          <button data-notecolor="#fecdd3" class="note-color-opt w-7 h-7 rounded-full bg-rose-200"></button>
+          <button data-notecolor="#bae6fd" class="note-color-opt w-7 h-7 rounded-full bg-sky-200"></button>
+          <button data-notecolor="#bbf7d0" class="note-color-opt w-7 h-7 rounded-full bg-emerald-200"></button>
+          <button data-notecolor="#ffffff" class="note-color-opt w-7 h-7 rounded-full bg-white border border-slate-300"></button>
+        </div>
+        <button id="btn-save-note" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm transition">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 汎用確認モーダル（alert/confirm代替） -->
+  <div id="modal-confirm" class="no-print hidden fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full p-5 space-y-4">
+      <p id="confirm-message" class="text-sm font-semibold text-slate-800 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel" class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">キャンセル</button>
+        <button id="confirm-ok" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="no-print hidden fixed top-20 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-xl border border-slate-600"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'river130_digital_binder_v1';
+
+      const PRESET_STICKERS = [
+        '📰','📌','📎','⭐','✨','❤️','🔥','🏆','✅','🎉',
+        '☕','📷','🎬','🎵','🚗','☀️','🌧️','⛄','🌈','⚡',
+        '💡','📝','📅','🔖','🏅','🎯','🌸','🍀','🍁','❄️'
+      ];
+
+      // 初期データ構造
+      const createDefaultState = () => ({
+        title: 'River130 デジタルバインダー',
+        cover: 'cover-brown',
+        paper: 'paper-dot',
+        currentSpreadStart: 0, // 左ページのインデックス（0, 2, 4...）
+        customStickers: [],
+        pages: [
+          {
+            id: 'p-' + Date.now() + '-1',
+            title: '2026年12月号 新聞アーカイブ',
+            bgImage: null,
+            items: [
+              {
+                id: 'i-welcome-1',
+                type: 'note',
+                text: '📰 使い方ヒント\n\n「📰 新聞/写真を入れる」から『社内新聞メーカー』で書き出した紙面画像をそのまま1ページに綴じられます！',
+                color: '#fef08a',
+                x: 12,
+                y: 12,
+                scale: 1,
+                rotation: -2,
+                z: 2
+              },
+              {
+                id: 'i-welcome-2',
+                type: 'emoji',
+                content: '📌',
+                x: 42,
+                y: 7,
+                scale: 1.2,
+                rotation: 8,
+                z: 3
+              }
+            ]
+          },
+          {
+            id: 'p-' + Date.now() + '-2',
+            title: 'スクラップ・メモ面',
+            bgImage: null,
+            items: [
+              {
+                id: 'i-welcome-3',
+                type: 'note',
+                text: '✂️ 自由配置レイアウト\n\n写真・付箋・ステッカーはドラッグで自由移動。タップすると回転・拡大縮小・前面移動できます。',
+                color: '#bae6fd',
+                x: 18,
+                y: 22,
+                scale: 1,
+                rotation: 3,
+                z: 2
+              },
+              {
+                id: 'i-welcome-4',
+                type: 'emoji',
+                content: '✨',
+                x: 72,
+                y: 18,
+                scale: 1.4,
+                rotation: 0,
+                z: 3
+              }
+            ]
+          },
+          {
+            id: 'p-' + Date.now() + '-3',
+            title: 'イベント・号外スクラップ',
+            bgImage: null,
+            items: []
+          },
+          {
+            id: 'p-' + Date.now() + '-4',
+            title: 'フリー台紙',
+            bgImage: null,
+            items: []
+          }
+        ]
+      });
+
+      let state = loadState();
+      let activeSide = 'left'; // 'left' | 'right'
+      let selectedItem = null; // { pageIdx, itemId }
+      let editingNoteColor = '#fef08a';
+      let editingNoteTarget = null; // { pageIdx, itemId }
+      let confirmCallback = null;
+
+      // ---------- 永続化 ----------
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
+            return createDefaultState();
+          }
+          return parsed;
+        } catch (err) {
+          console.error('読込エラー:', err);
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('⚠️ 容量上限に近い可能性があります。不要な画像を減らすかJSON保存してください');
+        }
+      }
+
+      // ---------- ヘルパー ----------
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.remove('toast-enter');
+        void el.offsetWidth;
+        el.classList.add('toast-enter');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function openConfirm(message, onOk) {
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function getTargetPageIndex() {
+        const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+        if (!isDesktop) return state.currentSpreadStart;
+        const idx = activeSide === 'right' ? state.currentSpreadStart + 1 : state.currentSpreadStart;
+        return Math.min(idx, state.pages.length - 1);
+      }
+
+      function isDesktopView() {
+        return window.matchMedia('(min-width: 768px)').matches;
+      }
+
+      function nextZIndex(page) {
+        return page.items.reduce((max, it) => Math.max(max, it.z || 1), 1) + 1;
+      }
+
+      // 画像を適度なサイズにリサイズしてDataURL化（LocalStorage容量対策）
+      function readImageResized(file, maxDim = 1400, quality = 0.85) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('画像読込失敗'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('画像デコード失敗'));
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              let w = img.naturalWidth;
+              let h = img.naturalHeight;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                  h = Math.round(h * (maxDim / w));
+                  w = maxDim;
+                } else {
+                  w = Math.round(w * (maxDim / h));
+                  h = maxDim;
+                }
+              }
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              // PNG（透過ステッカー等）はPNG維持、その他はJPEGで軽量化
+              const isPng = file.type === 'image/png';
+              resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality));
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // ---------- 描画 ----------
+      function renderAll() {
+        // 表紙・タイトル
+        const shell = document.getElementById('binder-shell');
+        shell.className = `${state.cover} w-full max-w-6xl rounded-2xl p-2.5 sm:p-4 lg:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] relative transition-colors duration-300`;
+        document.getElementById('binder-title-display').textContent = state.title;
+
+        // ページ送り境界補正
+        const desktop = isDesktopView();
+        if (desktop) {
+          if (state.currentSpreadStart % 2 !== 0) {
+            state.currentSpreadStart = Math.max(0, state.currentSpreadStart - 1);
+          }
+          if (state.currentSpreadStart >= state.pages.length) {
+            state.currentSpreadStart = Math.max(0, Math.floor((state.pages.length - 1) / 2) * 2);
+          }
+        } else {
+          state.currentSpreadStart = Math.max(0, Math.min(state.currentSpreadStart, state.pages.length - 1));
+        }
+
+        // 左ページ描画
+        renderPage('left', state.currentSpreadStart);
+
+        // 右ページ描画（PC表示時）
+        const rightWrap = document.getElementById('page-right-wrap');
+        if (state.currentSpreadStart + 1 < state.pages.length) {
+          rightWrap.classList.remove('opacity-40');
+          renderPage('right', state.currentSpreadStart + 1);
+        } else {
+          renderPage('right', -1);
+        }
+
+        // インジケーター
+        const ind = document.getElementById('page-indicator');
+        if (desktop) {
+          const rightNum = Math.min(state.currentSpreadStart + 2, state.pages.length);
+          ind.textContent = `${state.currentSpreadStart + 1}${rightNum > state.currentSpreadStart + 1 ? ' - ' + rightNum : ''} / ${state.pages.length}`;
+          document.getElementById('btn-prev').disabled = state.currentSpreadStart <= 0;
+          document.getElementById('btn-next').disabled = state.currentSpreadStart + 2 >= state.pages.length;
+        } else {
+          ind.textContent = `${state.currentSpreadStart + 1} / ${state.pages.length}`;
+          document.getElementById('btn-prev').disabled = state.currentSpreadStart <= 0;
+          document.getElementById('btn-next').disabled = state.currentSpreadStart + 1 >= state.pages.length;
+        }
+
+        // 編集ターゲットボタン状態
+        const tLeft = document.getElementById('target-left');
+        const tRight = document.getElementById('target-right');
+        if (activeSide === 'left') {
+          tLeft.className = 'px-2.5 py-1 rounded-md font-semibold transition bg-blue-600 text-white';
+          tRight.className = 'px-2.5 py-1 rounded-md font-semibold transition text-slate-300 hover:text-white hidden md:inline-block';
+        } else {
+          tLeft.className = 'px-2.5 py-1 rounded-md font-semibold transition text-slate-300 hover:text-white';
+          tRight.className = 'px-2.5 py-1 rounded-md font-semibold transition bg-blue-600 text-white hidden md:inline-block';
+        }
+
+        updateItemToolbar();
+      }
+
+      function renderPage(side, pageIdx) {
+        const surface = document.getElementById(`page-${side}`);
+        const bgImg = document.getElementById(`${side}-bg-img`);
+        const layer = document.getElementById(`${side}-items-layer`);
+        const guide = document.getElementById(`${side}-empty-guide`);
+        const titleInput = document.getElementById(`${side}-page-title`);
+        const numSpan = document.getElementById(`${side}-page-num`);
+
+        surface.className = `page-surface ${state.paper} relative w-full min-h-[520px] sm:min-h-[600px] md:min-h-[680px] overflow-hidden flex-1`;
+        layer.innerHTML = '';
+
+        if (pageIdx < 0 || !state.pages[pageIdx]) {
+          titleInput.value = '（空白ページ）';
+          titleInput.disabled = true;
+          numSpan.textContent = '-';
+          bgImg.classList.add('hidden');
+          guide.classList.remove('hidden');
+          return;
+        }
+
+        const page = state.pages[pageIdx];
+        titleInput.disabled = false;
+        titleInput.value = page.title || '';
+        numSpan.textContent = `P.${pageIdx + 1}`;
+
+        if (page.bgImage) {
+          bgImg.src = page.bgImage;
+          bgImg.classList.remove('hidden');
+        } else {
+          bgImg.src = '';
+          bgImg.classList.add('hidden');
+        }
+
+        const isEmpty = !page.bgImage && (!page.items || page.items.length === 0);
+        guide.classList.toggle('hidden', !isEmpty);
+
+        // アイテム描画
+        (page.items || []).forEach((item) => {
+          const el = document.createElement('div');
+          el.className = 'canvas-item';
+          el.dataset.pageIdx = String(pageIdx);
+          el.dataset.itemId = item.id;
+          el.style.left = `${item.x}%`;
+          el.style.top = `${item.y}%`;
+          el.style.zIndex = String(item.z || 1);
+          el.style.transform = `rotate(${item.rotation || 0}deg) scale(${item.scale || 1})`;
+
+          if (selectedItem && selectedItem.pageIdx === pageIdx && selectedItem.itemId === item.id) {
+            el.classList.add('selected');
+          }
+
+          if (item.type === 'note') {
+            el.classList.add('rounded-md', 'shadow-md', 'p-3', 'text-xs', 'leading-relaxed', 'whitespace-pre-wrap', 'text-slate-800', 'border', 'border-black/10');
+            el.style.backgroundColor = item.color || '#fef08a';
+            el.style.width = '185px';
+            el.style.fontFamily = "'Noto Sans JP', sans-serif";
+            el.textContent = item.text || '';
+          } else if (item.type === 'emoji') {
+            el.style.fontSize = '48px';
+            el.style.lineHeight = '1';
+            el.textContent = item.content || '⭐';
+          } else if (item.type === 'image') {
+            const img = document.createElement('img');
+            img.src = item.src;
+            img.alt = '配置画像';
+            img.className = 'max-w-[200px] sm:max-w-[230px] h-auto rounded shadow-md border-4 border-white pointer-events-none select-none';
+            el.appendChild(img);
+          } else if (item.type === 'sticker') {
+            const img = document.createElement('img');
+            img.src = item.src;
+            img.alt = 'ステッカー';
+            img.className = 'w-24 sm:w-28 h-auto pointer-events-none select-none drop-shadow-md';
+            el.appendChild(img);
+          }
+
+          attachDragHandlers(el, surface, pageIdx, item.id);
+          layer.appendChild(el);
+        });
+      }
+
+      // ---------- ドラッグ＆ドロップ（マウス・タッチ両対応） ----------
+      function attachDragHandlers(el, container, pageIdx, itemId) {
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let origX = 0;
+        let origY = 0;
+
+        const onStart = (e) => {
+          e.stopPropagation();
+          const point = e.touches ? e.touches[0] : e;
+          dragging = true;
+          startX = point.clientX;
+          startY = point.clientY;
+
+          const page = state.pages[pageIdx];
+          const item = page.items.find((it) => it.id === itemId);
+          if (!item) return;
+
+          origX = item.x;
+          origY = item.y;
+
+          selectedItem = { pageIdx, itemId };
+          // アクティブ側も合わせる
+          activeSide = pageIdx === state.currentSpreadStart ? 'left' : 'right';
+          renderSelectionOnly();
+        };
+
+        const onMove = (e) => {
+          if (!dragging) return;
+          const point = e.touches ? e.touches[0] : e;
+          const rect = container.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return;
+
+          const dxPct = ((point.clientX - startX) / rect.width) * 100;
+          const dyPct = ((point.clientY - startY) / rect.height) * 100;
+
+          const page = state.pages[pageIdx];
+          const item = page.items.find((it) => it.id === itemId);
+          if (!item) return;
+
+          item.x = Math.max(-5, Math.min(92, origX + dxPct));
+          item.y = Math.max(-5, Math.min(92, origY + dyPct));
+
+          el.style.left = `${item.x}%`;
+          el.style.top = `${item.y}%`;
+          if (e.cancelable) e.preventDefault();
+        };
+
+        const onEnd = () => {
+          if (!dragging) return;
+          dragging = false;
+          saveState();
+        };
+
+        el.addEventListener('mousedown', onStart);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+
+        el.addEventListener('touchstart', onStart, { passive: true });
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+      }
+
+      function renderSelectionOnly() {
+        document.querySelectorAll('.canvas-item').forEach((node) => {
+          const match = selectedItem &&
+            Number(node.dataset.pageIdx) === selectedItem.pageIdx &&
+            node.dataset.itemId === selectedItem.itemId;
+          node.classList.toggle('selected', Boolean(match));
+        });
+        updateItemToolbar();
+      }
+
+      function updateItemToolbar() {
+        const bar = document.getElementById('item-toolbar');
+        const editNoteBtn = document.getElementById('tool-edit-note');
+        const scaleLabel = document.getElementById('tool-scale-label');
+
+        if (!selectedItem) {
+          bar.classList.add('hidden');
+          return;
+        }
+        const page = state.pages[selectedItem.pageIdx];
+        const item = page ? page.items.find((it) => it.id === selectedItem.itemId) : null;
+        if (!item) {
+          selectedItem = null;
+          bar.classList.add('hidden');
+          return;
+        }
+
+        bar.classList.remove('hidden');
+        scaleLabel.textContent = `${Math.round((item.scale || 1) * 100)}%`;
+        editNoteBtn.classList.toggle('hidden', item.type !== 'note');
+      }
+
+      // ---------- 目次描画 ----------
+      function renderToc() {
+        const list = document.getElementById('toc-list');
+        list.innerHTML = '';
+
+        state.pages.forEach((p, idx) => {
+          const row = document.createElement('div');
+          const isCurrent = isDesktopView()
+            ? (idx === state.currentSpreadStart || idx === state.currentSpreadStart + 1)
+            : (idx === state.currentSpreadStart);
+
+          row.className = `p-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${
+            isCurrent
+              ? 'bg-amber-500/20 border-amber-400/60 text-white'
+              : 'bg-slate-800/70 border-slate-700 text-slate-200 hover:bg-slate-800'
+          }`;
+
+          const infoBtn = document.createElement('button');
+          infoBtn.className = 'flex-1 text-left min-w-0';
+          infoBtn.innerHTML = `
+            <div class="text-[10px] text-amber-300 font-mono">P.${idx + 1} ${p.bgImage ? '📰 新聞あり' : ''} ${p.items.length ? `・要素${p.items.length}` : ''}</div>
+            <div class="text-xs font-semibold truncate">${escapeHtml(p.title || '無題のページ')}</div>
+          `;
+          infoBtn.addEventListener('click', () => {
+            state.currentSpreadStart = isDesktopView() ? Math.floor(idx / 2) * 2 : idx;
+            selectedItem = null;
+            saveState();
+            renderAll();
+            document.getElementById('modal-toc').classList.add('hidden');
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const upBtn = document.createElement('button');
+          upBtn.textContent = '↑';
+          upBtn.className = 'px-1.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[11px] disabled:opacity-30';
+          upBtn.disabled = idx === 0;
+          upBtn.addEventListener('click', () => {
+            [state.pages[idx - 1], state.pages[idx]] = [state.pages[idx], state.pages[idx - 1]];
+            saveState();
+            renderToc();
+            renderAll();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.textContent = '🗑️';
+          delBtn.className = 'px-1.5 py-1 rounded bg-slate-700 hover:bg-rose-600 text-[11px] disabled:opacity-30';
+          delBtn.disabled = state.pages.length <= 1;
+          delBtn.addEventListener('click', () => {
+            openConfirm(`「P.${idx + 1} ${p.title || '無題'}」を削除しますか？`, () => {
+              state.pages.splice(idx, 1);
+              selectedItem = null;
+              saveState();
+              renderToc();
+              renderAll();
+              showToast('ページを削除しました');
+            });
+          });
+
+          actions.appendChild(upBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(infoBtn);
+          row.appendChild(actions);
+          list.appendChild(row);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      // ---------- ステッカー帳描画 ----------
+      function renderStickersModal() {
+        const presetGrid = document.getElementById('preset-stickers-grid');
+        presetGrid.innerHTML = '';
+        PRESET_STICKERS.forEach((emoji) => {
+          const btn = document.createElement('button');
+          btn.className = 'h-12 rounded-xl bg-slate-100 hover:bg-amber-100 border border-slate-200 text-2xl transition flex items-center justify-center';
+          btn.textContent = emoji;
+          btn.addEventListener('click', () => {
+            addItemToTarget({ type: 'emoji', content: emoji, x: 35 + Math.random() * 20, y: 25 + Math.random() * 20, scale: 1, rotation: Math.round((Math.random() - 0.5) * 20) });
+            document.getElementById('modal-stickers').classList.add('hidden');
+          });
+          presetGrid.appendChild(btn);
+        });
+
+        const customSec = document.getElementById('custom-stickers-section');
+        const customGrid = document.getElementById('custom-stickers-grid');
+        customGrid.innerHTML = '';
+
+        if (state.customStickers && state.customStickers.length > 0) {
+          customSec.classList.remove('hidden');
+          state.customStickers.forEach((src, sIdx) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'relative group';
+            const btn = document.createElement('button');
+            btn.className = 'w-full aspect-square rounded-xl bg-slate-50 hover:bg-pink-50 border border-slate-200 p-1 flex items-center justify-center';
+            const img = document.createElement('img');
+            img.src = src;
+            img.className = 'max-w-full max-h-full object-contain';
+            btn.appendChild(img);
+            btn.addEventListener('click', () => {
+              addItemToTarget({ type: 'sticker', src, x: 30 + Math.random() * 20, y: 25 + Math.random() * 20, scale: 1, rotation: 0 });
+              document.getElementById('modal-stickers').classList.add('hidden');
+            });
+
+            const rm = document.createElement('button');
+            rm.textContent = '×';
+            rm.className = 'hidden group-hover:flex absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] items-center justify-center';
+            rm.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.customStickers.splice(sIdx, 1);
+              saveState();
+              renderStickersModal();
+            });
+
+            wrap.appendChild(btn);
+            wrap.appendChild(rm);
+            customGrid.appendChild(wrap);
+          });
+        } else {
+          customSec.classList.add('hidden');
+        }
+      }
+
+      function addItemToTarget(itemData) {
+        const idx = getTargetPageIndex();
+        const page = state.pages[idx];
+        if (!page) return;
+        const newItem = {
+          id: 'i-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          z: nextZIndex(page),
+          ...itemData
+        };
+        page.items.push(newItem);
+        selectedItem = { pageIdx: idx, itemId: newItem.id };
+        saveState();
+        renderAll();
+        showToast(`P.${idx + 1} に追加しました`);
+      }
+
+      // ---------- イベント登録 ----------
+      function bindEvents() {
+        // 背景クリックで選択解除
+        document.getElementById('page-left').addEventListener('mousedown', (e) => {
+          if (e.target.id === 'page-left' || e.target.id === 'left-items-layer') {
+            selectedItem = null;
+            activeSide = 'left';
+            renderAll();
+          }
+        });
+        document.getElementById('page-right').addEventListener('mousedown', (e) => {
+          if (e.target.id === 'page-right' || e.target.id === 'right-items-layer') {
+            selectedItem = null;
+            activeSide = 'right';
+            renderAll();
+          }
+        });
+
+        // タイトル編集
+        document.getElementById('binder-title-display').addEventListener('click', () => {
+          const next = window.prompt('バインダーのタイトルを入力してください', state.title);
+          if (next && next.trim()) {
+            state.title = next.trim();
+            saveState();
+            renderAll();
+          }
+        });
+
+        // ページタイトル入力
+        document.getElementById('left-page-title').addEventListener('input', (e) => {
+          const p = state.pages[state.currentSpreadStart];
+          if (p) { p.title = e.target.value; saveState(); }
+        });
+        document.getElementById('right-page-title').addEventListener('input', (e) => {
+          const p = state.pages[state.currentSpreadStart + 1];
+          if (p) { p.title = e.target.value; saveState(); }
+        });
+
+        // 編集対象切替
+        document.getElementById('target-left').addEventListener('click', () => { activeSide = 'left'; renderAll(); });
+        document.getElementById('target-right').addEventListener('click', () => { activeSide = 'right'; renderAll(); });
+
+        // ページ送り
+        document.getElementById('btn-prev').addEventListener('click', () => {
+          const step = isDesktopView() ? 2 : 1;
+          state.currentSpreadStart = Math.max(0, state.currentSpreadStart - step);
+          selectedItem = null;
+          saveState();
+          renderAll();
+        });
+        document.getElementById('btn-next').addEventListener('click', () => {
+          const step = isDesktopView() ? 2 : 1;
+          if (state.currentSpreadStart + step < state.pages.length) {
+            state.currentSpreadStart += step;
+            selectedItem = null;
+            saveState();
+            renderAll();
+          }
+        });
+
+        // ページ追加
+        const addNewPage = (count = 1) => {
+          for (let i = 0; i < count; i++) {
+            state.pages.push({
+              id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              title: `新規ページ ${state.pages.length + 1}`,
+              bgImage: null,
+              items: []
+            });
+          }
+          state.currentSpreadStart = isDesktopView()
+            ? Math.floor((state.pages.length - 1) / 2) * 2
+            : state.pages.length - 1;
+          selectedItem = null;
+          saveState();
+          renderAll();
+          renderToc();
+          showToast(`${count}ページ追加しました`);
+        };
+        document.getElementById('btn-add-page').addEventListener('click', () => addNewPage(1));
+        document.getElementById('toc-add-page').addEventListener('click', () => addNewPage(1));
+        document.getElementById('toc-add-spread').addEventListener('click', () => addNewPage(2));
+
+        // 新聞紙面・背景画像
+        document.getElementById('input-bg-newspaper').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const dataUrl = await readImageResized(file, 1600, 0.86);
+            const idx = getTargetPageIndex();
+            state.pages[idx].bgImage = dataUrl;
+            saveState();
+            renderAll();
+            showToast(`P.${idx + 1} に新聞紙面を綴じました`);
+          } catch (err) {
+            showToast('画像の読み込みに失敗しました');
+          }
+          e.target.value = '';
+        });
+
+        // 新聞背景クリア
+        document.getElementById('btn-clear-bg').addEventListener('click', () => {
+          const idx = getTargetPageIndex();
+          if (!state.pages[idx]?.bgImage) return;
+          openConfirm(`P.${idx + 1} に綴じた新聞画像を外しますか？`, () => {
+            state.pages[idx].bgImage = null;
+            saveState();
+            renderAll();
+            showToast('新聞画像を外しました');
+          });
+        });
+
+        // 自由配置写真
+        document.getElementById('input-photo-item').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const dataUrl = await readImageResized(file, 900, 0.82);
+            addItemToTarget({
+              type: 'image',
+              src: dataUrl,
+              x: 20 + Math.random() * 15,
+              y: 18 + Math.random() * 15,
+              scale: 1,
+              rotation: Math.round((Math.random() - 0.5) * 10)
+            });
+          } catch (err) {
+            showToast('写真の読み込みに失敗しました');
+          }
+          e.target.value = '';
+        });
+
+        // 付箋追加
+        document.getElementById('btn-add-note').addEventListener('click', () => {
+          editingNoteTarget = null;
+          document.getElementById('note-text-input').value = '';
+          editingNoteColor = '#fef08a';
+          updateNoteColorUI();
+          document.getElementById('modal-note').classList.remove('hidden');
+          document.getElementById('note-text-input').focus();
+        });
+
+        document.querySelectorAll('.note-color-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            editingNoteColor = btn.dataset.notecolor;
+            updateNoteColorUI();
+          });
+        });
+
+        document.getElementById('btn-save-note').addEventListener('click', () => {
+          const text = document.getElementById('note-text-input').value.trim();
+          if (!text) return;
+          if (editingNoteTarget) {
+            const it = state.pages[editingNoteTarget.pageIdx]?.items.find((x) => x.id === editingNoteTarget.itemId);
+            if (it) {
+              it.text = text;
+              it.color = editingNoteColor;
+              saveState();
+              renderAll();
+              showToast('付箋を更新しました');
+            }
+          } else {
+            addItemToTarget({
+              type: 'note',
+              text,
+              color: editingNoteColor,
+              x: 18 + Math.random() * 20,
+              y: 18 + Math.random() * 20,
+              scale: 1,
+              rotation: Math.round((Math.random() - 0.5) * 8)
+            });
+          }
+          document.getElementById('modal-note').classList.add('hidden');
+        });
+        document.getElementById('close-note').addEventListener('click', () => document.getElementById('modal-note').classList.add('hidden'));
+
+        // カスタムステッカー登録
+        document.getElementById('input-custom-sticker').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const dataUrl = await readImageResized(file, 400, 0.9);
+            state.customStickers = state.customStickers || [];
+            state.customStickers.unshift(dataUrl);
+            saveState();
+            renderStickersModal();
+            showToast('マイステッカーに登録しました');
+          } catch (err) {
+            showToast('ステッカー読込に失敗しました');
+          }
+          e.target.value = '';
+        });
+
+        // アイテム編集バー
+        const mutateSelected = (fn) => {
+          if (!selectedItem) return;
+          const page = state.pages[selectedItem.pageIdx];
+          const item = page?.items.find((it) => it.id === selectedItem.itemId);
+          if (!item) return;
+          fn(page, item);
+          saveState();
+          renderAll();
+        };
+
+        document.getElementById('tool-rot-left').addEventListener('click', () => mutateSelected((_, it) => { it.rotation = (it.rotation || 0) - 15; }));
+        document.getElementById('tool-rot-right').addEventListener('click', () => mutateSelected((_, it) => { it.rotation = (it.rotation || 0) + 15; }));
+        document.getElementById('tool-size-down').addEventListener('click', () => mutateSelected((_, it) => { it.scale = Math.max(0.4, Math.round(((it.scale || 1) - 0.15) * 100) / 100); }));
+        document.getElementById('tool-size-up').addEventListener('click', () => mutateSelected((_, it) => { it.scale = Math.min(2.8, Math.round(((it.scale || 1) + 0.15) * 100) / 100); }));
+        document.getElementById('tool-front').addEventListener('click', () => mutateSelected((page, it) => { it.z = nextZIndex(page); }));
+        document.getElementById('tool-edit-note').addEventListener('click', () => {
+          if (!selectedItem) return;
+          const it = state.pages[selectedItem.pageIdx]?.items.find((x) => x.id === selectedItem.itemId);
+          if (!it || it.type !== 'note') return;
+          editingNoteTarget = { ...selectedItem };
+          document.getElementById('note-text-input').value = it.text || '';
+          editingNoteColor = it.color || '#fef08a';
+          updateNoteColorUI();
+          document.getElementById('modal-note').classList.remove('hidden');
+        });
+        document.getElementById('tool-delete').addEventListener('click', () => {
+          if (!selectedItem) return;
+          const page = state.pages[selectedItem.pageIdx];
+          page.items = page.items.filter((it) => it.id !== selectedItem.itemId);
+          selectedItem = null;
+          saveState();
+          renderAll();
+          showToast('アイテムを削除しました');
+        });
+
+        // モーダル開閉
+        document.getElementById('btn-toc').addEventListener('click', () => { renderToc(); document.getElementById('modal-toc').classList.remove('hidden'); });
+        document.getElementById('close-toc').addEventListener('click', () => document.getElementById('modal-toc').classList.add('hidden'));
+        document.getElementById('btn-open-stickers').addEventListener('click', () => { renderStickersModal(); document.getElementById('modal-stickers').classList.remove('hidden'); });
+        document.getElementById('close-stickers').addEventListener('click', () => document.getElementById('modal-stickers').classList.add('hidden'));
+        document.getElementById('btn-settings').addEventListener('click', () => document.getElementById('modal-settings').classList.remove('hidden'));
+        document.getElementById('close-settings').addEventListener('click', () => document.getElementById('modal-settings').classList.add('hidden'));
+
+        // カバー・台紙設定
+        document.querySelectorAll('.cover-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.cover = btn.dataset.cover;
+            document.querySelectorAll('.cover-opt').forEach((b) => b.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500'));
+            btn.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+            saveState();
+            renderAll();
+          });
+        });
+        document.querySelectorAll('.paper-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.paper = btn.dataset.paper;
+            document.querySelectorAll('.paper-opt').forEach((b) => b.classList.remove('border-2', 'border-blue-500'));
+            btn.classList.add('border-2', 'border-blue-500');
+            saveState();
+            renderAll();
+          });
+        });
+
+        // 印刷
+        document.getElementById('btn-print').addEventListener('click', () => {
+          selectedItem = null;
+          renderAll();
+          window.print();
+        });
+
+        // JSON保存 / 復元 / リセット
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `river130_binder_backup_${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('JSONバックアップを保存しました');
+        });
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (!Array.isArray(parsed.pages)) throw new Error('形式エラー');
+              state = parsed;
+              selectedItem = null;
+              saveState();
+              renderAll();
+              document.getElementById('modal-settings').classList.add('hidden');
+              showToast('バックアップを復元しました');
+            } catch (err) {
+              showToast('JSONファイルの形式が正しくありません');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          openConfirm('すべてのページ・画像・ステッカーを初期状態に戻しますか？', () => {
+            state = createDefaultState();
+            selectedItem = null;
+            saveState();
+            renderAll();
+            document.getElementById('modal-settings').classList.add('hidden');
+            showToast('初期化しました');
+          });
+        });
+
+        // 確認モーダル
+        document.getElementById('confirm-cancel').addEventListener('click', () => {
+          document.getElementById('modal-confirm').classList.add('hidden');
+          confirmCallback = null;
+        });
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+          document.getElementById('modal-confirm').classList.add('hidden');
+          if (typeof confirmCallback === 'function') confirmCallback();
+          confirmCallback = null;
+        });
+
+        // リサイズ時にレイアウト再計算
+        window.addEventListener('resize', renderAll);
+      }
+
+      function updateNoteColorUI() {
+        document.querySelectorAll('.note-color-opt').forEach((btn) => {
+          const active = btn.dataset.notecolor === editingNoteColor;
+          btn.classList.toggle('ring-2', active);
+          btn.classList.toggle('ring-slate-600', active);
+        });
+      }
+
+      // 起動
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
